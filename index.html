@@ -594,7 +594,7 @@ html.w #rates .row{padding:6px 0}html.w .fr{padding:7px 0}
 <script>
 (function(){
 'use strict';
-var VER='2026-12-01.2';
+var VER='2026-12-01.3';
 var REFRESH=30*1000, SLOW=5*60*1000, FCI_EVERY=15*60*1000,BON_EVERY=5*60*1000,LIC_EVERY=5*60*1000, RP_EVERY=10*60*1000, MU_EVERY=2*60*1000, MU_U='https://rendimientos.co/api/mundo', RP_U='https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais', API='https://data912.com';
 var $=function(s,r){return (r||document).querySelector(s);};
 var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
@@ -1698,13 +1698,17 @@ function loadBrHist(){
     });
   });
 }
+/* Fecha del punto en vivo: desde las 10:32 de un día hábil es hoy; antes de esa hora, en fin de semana o feriado, los precios son de la jornada cerrada (último día hábil). */
+var BR_OPEN=10*60+32;
+function brLiveDay(){var n=arNow(),d=n.date;if(!isBiz(d)||n.min<BR_OPEN){d=addDays(d,-1);while(!isBiz(d))d=addDays(d,-1);}return d;}
 function brVal(v,o,m){return m==='px'?v:m==='ars'?v-o:(v/o-1)*100;}
 function brSeries(cs1,of,cur,range,m){
   var d=BRH.data,om={},res=[];if(!d||!d.oficial||!d[cs1])return res;m=m||'pct';
   d.oficial.forEach(function(r){om[r[0]]=r[1];});
-  var from=new Date(Date.now()-range*86400000).toISOString().slice(0,10),today=brToday();
-  d[cs1].forEach(function(r){if(r[0]>=from&&r[0]<today&&om[r[0]]>0)res.push([r[0],brVal(r[1],om[r[0]],m)]);});
-  if(of>0&&cur>0)res.push([today,brVal(cur,of,m)]);
+  /* el valor en vivo reemplaza el cierre de ArgentinaDatos de esa misma jornada (sin días repetidos) */
+  var from=new Date(Date.now()-range*86400000).toISOString().slice(0,10),day=brLiveDay();
+  d[cs1].forEach(function(r){if(r[0]>=from&&r[0]<day&&om[r[0]]>0)res.push([r[0],brVal(r[1],om[r[0]],m)]);});
+  if(of>0&&cur>0)res.push([day,brVal(cur,of,m)]);
   return res;
 }
 function brFv(m,l){return m==='pct'?brFmt(l)+'%':m==='ars'?'$ '+brFmt(l):'$ '+nf(2).format(l);}
